@@ -1,5 +1,7 @@
 # A counterexample to Knill's Question 10.2 (B): the spectral radius of $g = L^{-1}$ need not be simple
 
+Archived release v1.0.0: [DOI 10.5281/zenodo.24627006](https://doi.org/10.5281/zenodo.24627006).
+
 [![Lean 4.36.0](https://img.shields.io/badge/Lean-4.36.0-blue)](lean/lean-toolchain)
 [![Mathlib v4.36.0](https://img.shields.io/badge/Mathlib-v4.36.0-blue)](lean/lakefile.toml)
 [![Axioms](https://img.shields.io/badge/Axioms-Standard%20Only-brightgreen)](lean/CheckAxioms.lean)
