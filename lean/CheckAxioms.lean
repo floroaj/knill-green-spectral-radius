@@ -1,0 +1,23 @@
+import KnillCounterexample
+
+#print axioms KnillCounterexample.G24_card
+#print axioms KnillCounterexample.G24_isSimplicialComplex
+#print axioms KnillCounterexample.G24_isWhitneyComplex
+#print axioms KnillCounterexample.graph24_connected
+#print axioms KnillCounterexample.L24_mul_g24
+#print axioms KnillCounterexample.g24_mul_L24
+#print axioms KnillCounterexample.g24_eq_greenStar
+#print axioms KnillCounterexample.g24_irreducible
+#print axioms KnillCounterexample.charpoly_L24_Z
+#print axioms KnillCounterexample.det_L24
+#print axioms KnillCounterexample.g24_spectral_radius_mult_two
+#print axioms KnillCounterexample.g24_R_eigenvalues₀_top_two
+#print axioms KnillCounterexample.herm_dom_mult_ge_two_pow_not_similar_to_positive
+#print axioms KnillCounterexample.g24_pow_not_similar_to_positive
+
+-- Bridge to the `google-deepmind/formal-conjectures` statement format
+#print axioms KnillCounterexample.spectralRadiusMultiplicity_K24
+#print axioms KnillCounterexample.not_hasPositiveGreenPower_K24
+#print axioms Knill.GreenSpectralRadius.questionB_spectralRadius
+#print axioms Knill.GreenSpectralRadius.questionB_spectralRadius_flag
+#print axioms Knill.GreenSpectralRadius.green_power_positive

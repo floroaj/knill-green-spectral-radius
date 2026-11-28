@@ -1,0 +1,407 @@
+\documentclass[11pt,a4paper]{amsart}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+\fi
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{calc,positioning,arrows.meta}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+\usepackage[margin=2.6cm]{geometry}
+\emergencystretch=3em
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\DeclareMathOperator{\Spec}{Spec}
+\DeclareMathOperator{\Tr}{Tr}
+\DeclareMathOperator{\GL}{GL}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\diag}{diag}
+\DeclareMathOperator{\Comp}{Comp}
+
+\title[Non-Uniqueness of the Dominant Eigenvalue of Connection Green's Matrices]{%
+On the Spectral Radius of Connection Green's Matrices:\\
+A Counterexample, an Infinite Odd-Cycle Family,\\
+and a One-Dimensional Dichotomy}
+
+\author{Florian Mayer}
+\hypersetup{pdfauthor={Florian Mayer}}
+\date{November 27, 2026}
+
+\subjclass[2020]{Primary 05C50, 05E45; Secondary 15A18, 15B48}
+\keywords{Connection matrix, simplicial complex, Whitney complex, Green's function, spectral radius, Perron--Frobenius theorem, Lean 4}
+
+\begin{document}
+
+\begin{abstract}
+In \emph{Remarks about Connection and Dirac matrices} (\texttt{arXiv:2601.18071v2}, Section~1.4 and Question~10.2~(B)), Oliver Knill asks whether the inverse $g = L^{-1}$ of the connection matrix $L(x,y) = \mathbf{1}_{x\cap y\neq\emptyset}$ of a finite connected abstract simplicial complex $G$ always has a unique maximal eigenvalue, and suggests that some power $g^n = L^{-n}$ may always be similar to an entrywise strictly positive matrix.
+
+While Gebendorfer~\cite{Gebendorfer2026} refuted the literal algebraic-maximum reading (R1) on odd cycles in dimension one, we resolve the remaining open spectral-radius / Perron--Frobenius reading (R2) and Knill's $g^n$-positivity heuristic in the negative. We construct an explicit connected $2$-dimensional Whitney (flag) complex $G_{24}$ on $9$ vertices with $f$-vector $(9,12,3)$ ($N=24$ simplices, $\chi=0$), whose symmetric unimodular Green's matrix $g_{24} = L_{24}^{-1}$ is irreducible and attains its spectral radius $\rho(g_{24}) = \mu_* \approx 4.1139866695 > \frac{41}{10}$ exclusively at $+\mu_*$ with exact multiplicity~$2$, while all remaining $22$ eigenvalues satisfy $|\mu| < \frac{41}{10}$. Consequently, for \emph{every} $n \ge 1$, $g_{24}^n$ is not similar over $\mathbb{C}$ or $\mathbb{R}$ to any entrywise positive (or even irreducible nonnegative) matrix.
+
+More generally, linking $k$ disjoint triangles cyclically via $k$ vertex-disjoint bridges yields an infinite family $\{G_{8k}\}_{k\ge 3\text{ odd}}$ of connected $2$-dimensional Whitney complexes with $\rho(g(G_{8k})) > 4$ strictly dominant of exact multiplicity~$2$, whereas $\rho(g(G_{8k}))$ is simple for every even $k \ge 4$. Conversely, we prove a one-dimensional dichotomy theorem showing that for every connected $1$-dimensional simplicial complex with at least one edge, $\rho(g) = \rho(L) > 1$ is always simple and attained uniquely at $-\rho(L)$; thus $\dim(G) \ge 2$ is strictly necessary for any spectral-radius counterexample. For $G_{24}$, the construction, the exact characteristic polynomial, the multiplicity-$2$ spectral-radius statement, and the real entrywise-positive case of the $g^n$-obstruction are kernel-verified in Lean~4.36.0 / Mathlib~v4.36.0 without \texttt{sorry}, \texttt{native\_decide}, or non-standard axioms; the complex and irreducible-nonnegative cases follow from the classical Perron--Frobenius theorem, and the infinite family and the one-dimensional theorem are proved on paper (the Bloch factorization is also checked symbolically, and both theorems numerically on small instances).
+\end{abstract}
+
+\maketitle
+
+\section{Introduction and Problem Statement}
+
+Let $G$ be a finite abstract simplicial complex on a finite vertex set $V$, i.e., a finite collection of \emph{nonempty} subsets of $V$ closed under taking nonempty subsets ($x \in G$, $\emptyset \neq y \subseteq x \implies y \in G$). Write $N = |G|$, $\dim(x) = |x|-1$, $\omega(x) = (-1)^{\dim(x)}$, and $\chi(G) = \sum_{x \in G} \omega(x)$. A complex $G$ is a \emph{Whitney} (or \emph{flag} / \emph{clique}) complex if $G$ consists precisely of all nonempty cliques of its $1$-skeleton graph, and \emph{connected} if its $1$-skeleton is connected.
+
+Following Oliver Knill~\cite{Knill2026} (Sections~1.1, 1.4, 2.1--2.2, and the accompanying Mathematica implementation in Sections~8 and~10), the \emph{connection matrix} $L = L(G) \in \{0,1\}^{N\times N}$ is the symmetric $0$--$1$ matrix indexed by $x,y \in G$ defined by
+\[
+  L(x,y) = \begin{cases} 1 & \text{if } x \cap y \neq \emptyset, \\ 0 & \text{if } x \cap y = \emptyset. \end{cases}
+\]
+By Knill's unimodularity theorem~\cite{Knill2026}, $\det L = \prod_{x\in G} \omega(x) \in \{-1, +1\}$, so $L$ is invertible over $\mathbb{Z}$, and its inverse \emph{Green's function matrix} $g = L^{-1} \in \mathbb{Z}^{N\times N}$ is symmetric and obeys the Green--Star formula
+\begin{equation}\label{eq:greenstar}
+  g(x,y) = \omega(x)\,\omega(y)\,\chi\bigl(U(x) \cap U(y)\bigr),
+  \qquad U(x) := \{z \in G : x \subseteq z\},
+  \qquad \sum_{x,y \in G} g(x,y) = \chi(G).
+\end{equation}
+
+When $G$ is connected, $L$ is an irreducible nonnegative matrix and therefore has a simple Perron--Frobenius eigenvalue $\rho(L) > 0$. In \cite[Section~1.4]{Knill2026}, Knill asks whether the same holds for $g = L^{-1}$, and poses the following question in \cite[Section~10.2]{Knill2026}:
+\begin{quote}
+\emph{``10.2. We also do not see yet an argument assuring that the inverse of $L$ has a maximal eigenvalue. It looks as if $g^n = L^{-n}$ is conjugated to a matrix for which all entries are positive. \textbf{B)} Does $g = L^{-1}$ always have a unique maximal eigenvalue?''}
+\end{quote}
+
+Because $g$ is real symmetric and indefinite, ``unique maximal eigenvalue'' admits three distinct interpretations alongside the $g^n$-positivity similarity question (Table~\ref{tab:readings}).
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{4.8cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{3.3cm}@{}}
+\toprule
+\textbf{Reading / Claim} & \textbf{Statement (for connected $G$)} & \textbf{Prior status} & \textbf{Status after this note} \\
+\midrule
+\textbf{R1} (algebraic max) & Largest algebraic eigenvalue $\lambda_{\max}(g)$ is simple. & Refuted on the odd cycles $C_{2m+1}$~\cite{Gebendorfer2026}. & Refuted (also violated by $G_{24}$). \\
+\addlinespace[3pt]
+\textbf{R2} (spectral radius / Perron--Frobenius) & $\sum_{|\mu|=\rho(g)} \operatorname{mult}(\mu) = 1$ (equiv., $\rho(g)^2$ simple in $g^2$). & \textbf{Open}; explicitly left unrefuted in~\cite{Gebendorfer2026}. & \textbf{Refuted} by $G_{24}$ and $\{G_{8k}\}_{k\ge 3\text{ odd}}$ (Thms.~\ref{thm:G24}, \ref{thm:family}). \\
+\addlinespace[3pt]
+\textbf{$g^n$-positivity} (\cite[\S10.2]{Knill2026}) & $\exists\, n \ge 1, P \in \GL_N:\; P^{-1}g^n P > 0$ (or irreducible $\ge 0$). & \textbf{Open} (holds in $\dim 1$ via large even $n$). & \textbf{Refuted for all $n\ge 1$} over $\mathbb{C},\mathbb{R}$ on $G_{24}, G_{8k}$. \\
+\addlinespace[3pt]
+\textbf{R3-weak} (no $\pm\rho$ tie) & Not both $+\rho(g)$ and $-\rho(g)$ lie in $\Spec(g)$. & Open. & \textbf{Still open} ($-\mu_* \notin \Spec(g_{24})$). \\
+\bottomrule
+\end{tabular}
+\vspace{4pt}
+\caption{Exact scope of Knill's Question~10.2~(B) and the status of each reading.}
+\label{tab:readings}
+\end{table}
+
+\subsection*{Main Results}
+
+Our three main results give a complete structural picture of Question~10.2~(B):
+
+\begin{theorem}[Explicit counterexample $G_{24}$]\label{thm:G24}
+There exists a connected $2$-dimensional Whitney simplicial complex $G_{24}$ on $9$ vertices with $f$-vector $(9,12,3)$ ($N=24$ simplices, $\chi(G_{24}) = 0$, homotopy type $S^1$) whose connection matrix $L_{24}$ and inverse Green's matrix $g_{24} = L_{24}^{-1}$ are symmetric, unimodular ($\det = +1$), and irreducible, such that:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+  \item $\det(x I_{24} - L_{24}) = (x^2 - x - 1)^3\, Q_{\mathrm{triv}}(x)\, Q_{\mathrm{rot}}(x)^2$ over $\mathbb{Z}[x]$, where
+  \[
+    Q_{\mathrm{triv}}(x) = x^6 - 7x^5 - 5x^4 + 22x^3 + 15x^2 - x - 1, \qquad
+    Q_{\mathrm{rot}}(x) = Q_{\mathrm{triv}}(x) + 3x^3(2x+1).
+  \]
+  \item The spectral radius $\rho(g_{24}) = \mu_* = \lambda_*^{-1} \approx 4.113986669453474 > \frac{41}{10}$ is attained \emph{exclusively} at the positive eigenvalue $+\mu_*$ with \emph{exact multiplicity $2$}, while every remaining eigenvalue $\mu$ of $g_{24}$ satisfies $|\mu| < \frac{41}{10} < \mu_*$ (in fact $|\mu| \le 4.00808451$).
+  \item In particular, $G_{24}$ refutes both reading \textup{R2} and reading \textup{R1} of Knill's Question~10.2~\textup{(B)}.
+  \item For \emph{every} integer $n \ge 1$ and \emph{every} invertible matrix $P \in \GL_{24}(\mathbb{C})$ (in particular $\GL_{24}(\mathbb{R})$), $P^{-1} g_{24}^n P$ is neither entrywise strictly positive nor irreducible nonnegative. Moreover, $\Tr(g_{24}) = -6 < 0$, so $g_{24}$ is not similar to any nonnegative matrix.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Infinite odd-cycle family $\{G_{8k}\}_{k \ge 3\text{ odd}}$]\label{thm:family}
+For each integer $k \ge 3$, let $G_{8k}$ be the Whitney complex of the graph $\Gamma_{8k}$ on $3k$ vertices consisting of $k$ disjoint triangles $T_b = \{3b,3b+1,3b+2\}$ joined cyclically by the $k$ bridge edges $e_b = \{3b, (3b+4) \bmod 3k\}$ ($0 \le b < k$). Then $G_{8k}$ is a connected $2$-dimensional Whitney complex with $N = 8k$ simplices ($G_{24} = G_{8\cdot 3}$) and $\chi(G_{8k}) = 0$.
+\begin{itemize}[leftmargin=1.8em]
+  \item For \emph{every odd $k \ge 3$}, the spectral radius $\rho(g(G_{8k})) > 4$ is a strictly dominant positive eigenvalue of \emph{exact multiplicity $2$}, and $g(G_{8k})^n$ is not similar over $\mathbb{C}$ or $\mathbb{R}$ to any irreducible nonnegative (or entrywise positive) matrix for any $n \ge 1$.
+  \item For \emph{every even $k \ge 4$}, $\rho(g(G_{8k})) \approx 4.1474302337$ is simple.
+\end{itemize}
+\end{theorem}
+
+\begin{theorem}[One-dimensional dichotomy theorem]\label{thm:1d}
+Let $G$ be any connected $1$-dimensional finite simplicial complex with $n \ge 2$ vertices and $m \ge 1$ edges (a connected simple graph with at least one edge), and let $B \in \{0,1\}^{m\times n}$ be its unsigned edge-vertex incidence matrix. Then:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+  \item Ordering simplices as vertices first and edges second,
+  \[
+    L = \begin{pmatrix} I_n & B^T \\ B & BB^T - I_m \end{pmatrix}, \qquad
+    g = L^{-1} = \begin{pmatrix} I_n - B^T B & B^T \\ B & -I_m \end{pmatrix}.
+  \]
+  \item With $S = \diag(I_n, -I_m)$, the matrix $M := -S g S^{-1} = \bigl(\begin{smallmatrix} B^TB - I_n & B^T \\ B & I_m \end{smallmatrix}\bigr)$ is entrywise nonnegative, irreducible, and primitive.
+  \item The spectral radius $\rho(g) = \rho(L) = \frac{1}{2}\bigl(s_1^2 + \sqrt{s_1^4 + 4}\bigr) > 1$ (where $s_1^2$ is the Perron--Frobenius eigenvalue of the signless Laplacian $B^T B$) is \emph{always simple} and attained uniquely at the \emph{negative} eigenvalue $-\rho(L)$.
+  \item Consequently, \textup{R2} holds unconditionally in dimension~$1$ (so $\dim(G) \ge 2$ is strictly necessary for any \textup{R2} counterexample); furthermore, $g^{2j+1}$ is never similar to a nonnegative matrix, whereas $S g^{2j} S^{-1} = M^{2j} > 0$ entrywise for all sufficiently large $j$.
+\end{enumerate}
+\end{theorem}
+
+\begin{remark}[Computational minimality; not formalized]\label{rem:min}
+An auxiliary exhaustive floating-point enumeration covers every connected simplicial complex of dimension $\ge 2$ with $N \le 24$ simplices, flag or non-flag ($425{,}252$ complexes tested; the underlying graph generator is validated against OEIS~\texttt{A054924} for $v \in \{8,9\}$; scripts and logs are in \texttt{scripts/minimality/} of the companion repository). It finds no complex with $N \le 23$ whose two largest eigenvalue moduli of $g$ coincide, and exactly one with $N = 24$, which is isomorphic to $G_{24}$. The test is numerical (relative gap threshold $10^{-9}$; the smallest relative gap among all other complexes is $2.0\times 10^{-6}$) and is not part of the Lean formalization. None of Theorems~\ref{thm:G24}--\ref{thm:1d} depends on this enumeration.
+\end{remark}
+
+\section{Construction of \texorpdfstring{$G_{24}$}{G24} and Exact Bloch Factorization}
+
+Let $V = \{0,1,\dots,8\}$ and define the simple graph $\Gamma_{24} = (V,E)$ with $12$ edges consisting of the three disjoint triangles $T_b = \{3b, 3b+1, 3b+2\}$ ($b \in \{0,1,2\}$) and the three cyclic bridge edges $e_0 = \{0,4\}$, $e_1 = \{3,7\}$, $e_2 = \{6,1\}$ (Figure~\ref{fig:G24}). Let $G_{24}$ be the Whitney complex of $\Gamma_{24}$.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=1.15,
+  vtx/.style={circle,draw=black,fill=white,inner sep=1.6pt,minimum size=16pt,font=\small\bfseries},
+  tri/.style={fill=blue!12,draw=blue!55!black,line width=1.1pt},
+  brg/.style={draw=red!75!black,line width=1.4pt,dashed}
+]
+  % Triangle 0 (top): 0 (left), 1 (right), 2 (outer top)
+  \coordinate (p0) at (108:1.55);
+  \coordinate (p1) at (72:1.55);
+  \coordinate (p2) at (90:2.55);
+  % Triangle 1 (bottom-left, rotated +120 deg): 3, 4, 5
+  \coordinate (p3) at (228:1.55);
+  \coordinate (p4) at (192:1.55);
+  \coordinate (p5) at (210:2.55);
+  % Triangle 2 (bottom-right, rotated +240 deg): 6, 7, 8
+  \coordinate (p6) at (348:1.55);
+  \coordinate (p7) at (312:1.55);
+  \coordinate (p8) at (330:2.55);
+
+  % Filled triangles
+  \filldraw[tri] (p0) -- (p1) -- (p2) -- cycle;
+  \filldraw[tri] (p3) -- (p4) -- (p5) -- cycle;
+  \filldraw[tri] (p6) -- (p7) -- (p8) -- cycle;
+
+  % Bridge edges
+  \draw[brg] (p0) -- node[above left,font=\footnotesize,text=red!75!black] {$e_0$} (p4);
+  \draw[brg] (p3) -- node[below,font=\footnotesize,text=red!75!black] {$e_1$} (p7);
+  \draw[brg] (p6) -- node[above right,font=\footnotesize,text=red!75!black] {$e_2$} (p1);
+
+  % Triangle labels
+  \node[font=\footnotesize\itshape,text=blue!60!black] at (90:1.92) {$T_0$};
+  \node[font=\footnotesize\itshape,text=blue!60!black] at (210:1.92) {$T_1$};
+  \node[font=\footnotesize\itshape,text=blue!60!black] at (330:1.92) {$T_2$};
+
+  % Vertices
+  \foreach \i in {0,...,8} {
+    \node[vtx] at (p\i) {\i};
+  }
+\end{tikzpicture}
+\caption{The $9$-vertex, $12$-edge graph $\Gamma_{24}$ whose Whitney (clique) complex is $G_{24}$ ($f$-vector $(9,12,3)$, $N=24$). Shaded triangles $T_0,T_1,T_2$ are the three $2$-simplices; dashed edges $e_0,e_1,e_2$ are the three $\mathbb{Z}/3\mathbb{Z}$-symmetric bridges, inducing a chordless $6$-cycle $0$--$4$--$3$--$7$--$6$--$1$--$0$.}
+\label{fig:G24}
+\end{figure}
+
+\begin{proposition}\label{prop:comb}
+For every $k \ge 3$, the graph $\Gamma_{8k}$ on $3k$ vertices is connected, its $2k$ bridge endpoints induce a chordless $2k$-cycle, and its only cliques of size $\ge 3$ are the $k$ triangles $T_0,\dots,T_{k-1}$. Hence $G_{8k}$ is a connected $2$-dimensional Whitney complex with $f$-vector $(3k, 4k, k)$, $N = 8k$ simplices, and $\chi(G_{8k}) = 0$.
+\end{proposition}
+\begin{proof}
+Each triangle $T_b$ is connected and linked to $T_{b+1 \bmod k}$ via $e_b = \{3b, (3b+4)\bmod 3k\}$, so $\Gamma_{8k}$ is connected. For $k \ge 3$, the two bridges incident to $T_b$ attach at distinct vertices $3b$ (outgoing $e_b$) and $3b+1$ (incoming $e_{b-1}$), while $3b+2$ meets no bridge. No vertex outside $T_b$ has two neighbors in $T_b$, and bridges join only adjacent triangles $T_b, T_{b+1 \bmod k}$; thus no $K_3$ other than $T_0,\dots,T_{k-1}$ and no $K_4$ can exist, and the bridge endpoints induce a chordless $2k$-cycle. Counting yields $f_0 = 3k$, $f_1 = 3k + k = 4k$, $f_2 = k$, $N = 8k$, $\chi = 3k - 4k + k = 0$.
+\end{proof}
+
+Order the $8k$ simplices of $G_{8k}$ into $k$ blocks of $8$ simplices each: for $b \in \{0,\dots,k-1\}$, putting $u=3b$, $v=3b+1$, $w=3b+2$, $v' = (3b+4)\bmod 3k$, list Block~$b$ as
+\[
+  \bigl(\{u\},\; \{v\},\; \{w\},\; \{u,v\},\; \{u,w\},\; \{v,w\},\; \{u,v,w\},\; \{u,v'\}\bigr)
+  \qquad (r = 0,1,\dots,7).
+\]
+Because the cyclic shift $\tau(x) = (x+3)\bmod 3k$ shifts Block~$b$ to Block~$(b+1)\bmod k$, and because the bridges $e_b = \{3b, 3(b+1)+1\}$ and $e_{b+1} = \{3(b+1), 3(b+2)+1\}$ are \emph{disjoint}, Block~$b$ intersects only Block~$b$, Block~$(b+1)\bmod k$, and Block~$(b-1)\bmod k$ (for $k \ge 3$). Specifically, $L(G_{8k})$ is block-circulant with blocks $(A_8, B_8, 0, \dots, 0, B_8^T)$, where $A_8 = A_8^T$ and $B_8 = e_7 \mathbf{b}^T$ has \textbf{rank~$1$}:
+\[
+  A_8 = \begin{pmatrix}
+  1 & 0 & 0 & 1 & 1 & 0 & 1 & 1 \\
+  0 & 1 & 0 & 1 & 0 & 1 & 1 & 0 \\
+  0 & 0 & 1 & 0 & 1 & 1 & 1 & 0 \\
+  1 & 1 & 0 & 1 & 1 & 1 & 1 & 1 \\
+  1 & 0 & 1 & 1 & 1 & 1 & 1 & 1 \\
+  0 & 1 & 1 & 1 & 1 & 1 & 1 & 0 \\
+  1 & 1 & 1 & 1 & 1 & 1 & 1 & 1 \\
+  1 & 0 & 0 & 1 & 1 & 0 & 1 & 1
+  \end{pmatrix}, \qquad
+  \mathbf{b} = \begin{pmatrix} 0 \\ 1 \\ 0 \\ 1 \\ 0 \\ 1 \\ 1 \\ 0 \end{pmatrix}.
+\]
+Note that $e_7^T \mathbf{b} = 0$. For $k=3$ ($G_{24}$), the Green--Star formula~\eqref{eq:greenstar} yields the explicit block-circulant inverse $g_{24} = \mathrm{circ}(G_0, G_1, G_1^T)$ with
+\[
+  G_0 = \begin{pmatrix}
+  -1 &  0 &  0 &  0 &  0 & -1 &  1 &  1 \\
+   0 & -1 &  0 &  0 & -1 &  0 &  1 &  0 \\
+   0 &  0 &  0 & -1 &  0 &  0 &  1 &  0 \\
+   0 &  0 & -1 &  0 &  1 &  1 & -1 &  0 \\
+   0 & -1 &  0 &  1 &  0 &  1 & -1 &  0 \\
+  -1 &  0 &  0 &  1 &  1 &  0 & -1 &  0 \\
+   1 &  1 &  1 & -1 & -1 & -1 &  1 &  0 \\
+   1 &  0 &  0 &  0 &  0 &  0 &  0 & -1
+  \end{pmatrix}, \qquad
+  (G_1)_{ij} = \begin{cases} -1 & (i,j)=(0,1), \\ +1 & (i,j)=(7,1), \\ 0 & \text{otherwise.} \end{cases}
+\]
+Direct $8\times 8$ verification confirms $A_8 G_0 + B_8 G_1^T + B_8^T G_1 = I_8$ and $A_8 G_1 + B_8 G_0 + B_8^T G_1^T = 0$, so $L_{24} g_{24} = g_{24} L_{24} = I_{24}$, $\Tr(g_{24}) = 3\Tr(G_0) = -6$, and $\sum_{i,j} (g_{24})_{ij} = 0 = \chi(G_{24})$. Moreover, $g_{24}$ is \emph{irreducible}: within each block, index~$6$ connects to indices $0,\dots,5$ and index~$0$ connects to index~$7$, while $(G_1)_{0,1} = -1 \neq 0$ links $(b,0)$ to $(b+1\bmod 3, 1)$, making the support graph of $g_{24}$ connected.
+
+For any $\theta \in \mathbb{R}$, set $z = e^{i\theta}$, $c = \cos\theta = \frac{1}{2}(z+z^{-1}) \in [-1,1]$, and define the $8\times 8$ Hermitian Bloch matrix
+\[
+  L(\theta) := A_8 + z B_8 + z^{-1} B_8^T.
+\]
+
+\begin{lemma}[Exact Bloch characteristic polynomial]\label{lem:bloch}
+For every $\theta \in \mathbb{R}$ with $c = \cos\theta$,
+\[
+  \det\bigl(x I_8 - L(\theta)\bigr) = (x^2 - x - 1)\, Q_c(x),
+\]
+where
+\[
+  Q_c(x) = x^6 - 7x^5 - (1 + 4c)x^4 + (24 - 2c)x^3 + 15x^2 - x - 1
+         = Q_{\mathrm{triv}}(x) + 2(1-c)x^3(2x+1),
+\]
+with $Q_{\mathrm{triv}} := Q_1$ and $Q_{\mathrm{rot}} := Q_{-1/2} = Q_{\mathrm{triv}} + 3x^3(2x+1)$.
+\end{lemma}
+\begin{proof}
+In $x I_8 - L(\theta)$, the variable $z$ appears \emph{only} in row~$7$ (since $B_8 = e_7 \mathbf{b}^T$ with $b_7 = 0$), and $z^{-1}$ appears \emph{only} in column~$7$ (since $B_8^T = \mathbf{b} e_7^T$ with $b_7 = 0$). Each permutation monomial in $\det(x I_8 - L(\theta))$ selects one entry from row~$7$ and one from column~$7$, so it carries a factor in $\{z^{-1}, 1, z\}$. Because $L(-\theta) = L(\theta)^T$, the determinant is invariant under $z \leftrightarrow z^{-1}$ and therefore takes the form $p_0(x) + p_1(x)(z + z^{-1}) = p_0(x) + 2c\, p_1(x)$, which is \emph{affine in $c$}. It thus suffices to check the identity at two distinct values of $c$:
+\begin{itemize}[leftmargin=1.6em]
+  \item At $c = 1$ ($L_{\mathrm{triv}} = A_8 + B_8 + B_8^T$): direct integer Krylov similarity $L_{\mathrm{triv}} C_{\mathrm{triv}} = C_{\mathrm{triv}} \Comp(c_{\mathrm{triv}})$ with $\det(C_{\mathrm{triv}}) = -6 \neq 0$ (verified in Lean~4, \texttt{charpoly\_L\_triv}) yields
+  \[
+    \det(x I_8 - L_{\mathrm{triv}}) = x^8 - 8x^7 + x^6 + 34x^5 - 2x^4 - 38x^3 - 15x^2 + 2x + 1 = (x^2 - x - 1)\, Q_{\mathrm{triv}}(x).
+  \]
+  \item At $c = -\frac{1}{2}$ ($z = \omega = -\frac{1}{2} + i\frac{\sqrt{3}}{2}$, $\omega^2+\omega+1=0$): Krylov similarity over the Eisenstein integers $\mathbb{Z}[\omega]$, $L_{\mathrm{rot}}(\omega) C_{\mathrm{rot}} = C_{\mathrm{rot}} \Comp(c_{\mathrm{rot}})$ with $C_{\mathrm{rot}} C_{\mathrm{rot\_adj}} = 3 I_8$ (so $\det(C_{\mathrm{rot}}) = 3\omega^2 \neq 0$; verified in Lean~4, \texttt{charpoly\_L\_rot\_C}), yields
+  \[
+    \det\bigl(x I_8 - L_{\mathrm{rot}}(\omega)\bigr) = x^8 - 8x^7 + 7x^6 + 31x^5 - 11x^4 - 41x^3 - 15x^2 + 2x + 1 = (x^2 - x - 1)\, Q_{\mathrm{rot}}(x).
+  \]
+\end{itemize}
+Since $(x^2 - x - 1)\, Q_c(x)$ is also affine in $c$ and agrees at $c=1$ and $c=-\frac{1}{2}$, the identity holds for all $c \in [-1,1]$.
+\end{proof}
+
+Applying the $k\times k$ unitary block discrete Fourier transform $F_k = \frac{1}{\sqrt{k}}(e^{2\pi i r s / k} I_8)_{0 \le r,s < k}$ block-diagonalizes $L(G_{8k})$ into $\bigoplus_{j=0}^{k-1} L(2\pi j / k)$, giving immediately:
+\begin{equation}\label{eq:charpoly-family}
+  \det\bigl(x I_{8k} - L(G_{8k})\bigr) = (x^2 - x - 1)^k \prod_{j=0}^{k-1} Q_{\cos(2\pi j / k)}(x).
+\end{equation}
+For $k=3$ ($G_{24}$), the modes are $c \in \{1, -\frac{1}{2}, -\frac{1}{2}\}$, proving Theorem~\ref{thm:G24}(1) and $\det L_{24} = (-1)^{24}(-1)^3(-1)(-1)^2 = +1$.
+
+\section{Uniform Root Localization and Proofs of Theorems~\ref{thm:G24} and~\ref{thm:family}}
+
+Because $L(\theta)$ is Hermitian for every $\theta \in \mathbb{R}$, all roots of $(x^2 - x - 1)\, Q_c(x)$ are real (and nonzero, as $Q_c(0) = -1$).
+
+\begin{lemma}[Uniform root isolation for $Q_c$]\label{lem:roots}
+For every $c \in [-1,1]$:
+\begin{enumerate}[label=\textup{(\alph*)},leftmargin=2.2em]
+  \item For all $x \in [-\frac{1}{4}, \frac{1}{4}]$, $x^2 - x - 1 \le -\frac{11}{16} < 0$.
+  \item For all $x \in [-\frac{1}{4}, 0]$, $Q_c(x) \le -\frac{563}{4096} < 0$.
+  \item On $[0, \frac{1}{4}]$, $Q_c$ is strictly convex with $Q_c(0) = -1 < 0 < Q_c(\frac{1}{4})$. Hence $Q_c$ has a \emph{unique} root $\lambda(c) \in (0, \frac{1}{4})$, which is simple ($Q_c'(\lambda(c)) > 4$).
+  \item If $-1 \le c_1 < c_2 \le 1$, then $0 < \lambda(c_1) < \lambda(c_2) < \frac{1}{4}$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+\textbf{(a)} On $[-\frac{1}{4}, \frac{1}{4}]$, $x^2 \le \frac{1}{16}$ and $-x \le \frac{1}{4}$, so $x^2 - x - 1 \le \frac{1}{16} + \frac{1}{4} - 1 = -\frac{11}{16}$.
+
+\textbf{(b)} Set $x = -t$ with $t \in [0, \frac{1}{4}]$. We have the exact algebraic identity
+\[
+  1 - t - 15t^2 + 22t^3 = \frac{5}{32} + \Bigl(\frac{1}{4} - t\Bigr)\Bigl(\frac{27}{8} + \frac{19}{2}t - 22t^2\Bigr).
+\]
+For $t \in [0,\frac{1}{4}]$, $\frac{1}{4}-t \ge 0$ and $22t^2 \le \frac{11}{8} < \frac{27}{8}$, so $\frac{27}{8} + \frac{19}{2}t - 22t^2 \ge 2 > 0$ and therefore $1 - t - 15t^2 + 22t^3 \ge \frac{5}{32} = \frac{640}{4096}$. Since $c \in [-1,1]$, we have $24 - 2c \ge 22$ and $-(1+4c) \le 3$, whence
+\[
+  Q_c(-t) = t^6 + 7t^5 - (1+4c)t^4 - (24-2c)t^3 + 15t^2 + t - 1
+  \le \frac{1 + 28 + 48}{4096} - \frac{640}{4096} = -\frac{563}{4096} < 0.
+\]
+(Alternatively, $Q_c'(-t) = -6t^5 - 35t^4 + 4(1+4c)t^3 + 3(24-2c)t^2 - 30t - 1 \le -1 - \frac{37}{4}t < 0$, so $Q_c$ decreases strictly on $[-\frac{1}{4}, 0]$ from $Q_c(-\frac{1}{4}) = \frac{64c - 755}{4096} \le -\frac{691}{4096} < 0$.)
+
+\textbf{(c)} For $x \in [0,\frac{1}{4}]$ and $c \in [-1,1]$, $30x^4 \ge 0$, $6(24-2c)x \ge 0$, $140x^3 \le \frac{140}{64}$, and $12(1+4c)x^2 \le 60 \cdot \frac{1}{16}$, so
+\[
+  Q_c''(x) = 30x^4 - 140x^3 - 12(1+4c)x^2 + 6(24-2c)x + 30
+  \ge 30 - \frac{140}{64} - \frac{60}{16} = \frac{385}{16} > 0.
+\]
+Hence $Q_c$ is strictly convex on $[0,\frac{1}{4}]$. Since $Q_c(0) = -1 < 0$ and
+\[
+  Q_c\Bigl(\frac{1}{4}\Bigr) = \frac{21}{4096} + \frac{3(1-c)}{64} \ge \frac{21}{4096} > 0,
+\]
+the Intermediate Value Theorem yields a root $\lambda(c) \in (0,\frac{1}{4})$. If $0 < r_1 < r_2 < \frac{1}{4}$ were two roots, writing $r_1 = (1-\alpha)\cdot 0 + \alpha r_2$ ($\alpha = r_1/r_2 \in (0,1)$) would give $0 = Q_c(r_1) < (1-\alpha) Q_c(0) + \alpha Q_c(r_2) = -(1-\alpha) < 0$, contradiction. Moreover, strict convexity gives $Q_c'(\lambda(c)) > \frac{Q_c(\lambda(c)) - Q_c(0)}{\lambda(c)} = \frac{1}{\lambda(c)} > 4 > 0$, so $\lambda(c)$ is simple.
+
+\textbf{(d)} For $-1 \le c_1 < c_2 \le 1$ and $x > 0$, $Q_{c_1}(x) - Q_{c_2}(x) = 2(c_2 - c_1) x^3(2x+1) > 0$. Thus $Q_{c_1}(\lambda(c_2)) > Q_{c_2}(\lambda(c_2)) = 0 > Q_{c_1}(0)$, forcing the unique root $\lambda(c_1) \in (0,\frac{1}{4})$ to satisfy $\lambda(c_1) < \lambda(c_2)$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:G24} and Theorem~\ref{thm:family}]
+For any $k \ge 3$, $L(G_{8k})$ is symmetric and invertible with $g(G_{8k}) = L(G_{8k})^{-1}$, so the eigenvalues of $g(G_{8k})$ (counting multiplicity) are the reciprocals $\lambda^{-1}$ of the roots $\lambda$ of~\eqref{eq:charpoly-family}. By Lemma~\ref{lem:roots}, for each mode $c_j = \cos(2\pi j/k)$ ($0 \le j < k$), the unique smallest-modulus root of $(x^2 - x - 1) Q_{c_j}(x)$ is the simple positive root $\lambda(c_j) \in (0,\frac{1}{4})$, all remaining roots have modulus $> \frac{1}{4}$, and $\lambda(c)$ is strictly increasing in $c$. Hence
+\[
+  \rho\bigl(g(G_{8k})\bigr) = \frac{1}{\lambda(c_{\min})} > 4,
+  \qquad c_{\min} := \min_{0 \le j < k} \cos\Bigl(\frac{2\pi j}{k}\Bigr),
+\]
+attained strictly and exclusively at $+\lambda(c_{\min})^{-1}$ with multiplicity $\#\{0 \le j < k : \cos(2\pi j/k) = c_{\min}\}$, while all other eigenvalues have strictly smaller modulus.
+\begin{itemize}[leftmargin=1.6em]
+  \item When $k \ge 3$ is \emph{odd}, $c_{\min} = -\cos(\pi/k)$ is attained at exactly the two modes $j = \frac{k-1}{2}$ and $j = \frac{k+1}{2}$, so $\rho(g(G_{8k})) > 4$ has exact multiplicity~$2$.
+  \item When $k \ge 4$ is \emph{even}, $c_{\min} = -1$ is attained uniquely at $j = k/2$, so $\rho(g(G_{8k})) = \lambda(-1)^{-1} \approx 4.1474302337$ is simple.
+\end{itemize}
+For $k = 3$ ($G_{24}$), direct rational evaluation at $x = \frac{10}{41}$ gives
+\[
+  Q_{\mathrm{rot}}\!\left(\frac{10}{41}\right) = +\frac{42{,}110{,}249}{4{,}750{,}104{,}241} > 0
+  > -\frac{265{,}512{,}751}{4{,}750{,}104{,}241} = Q_{\mathrm{triv}}\!\left(\frac{10}{41}\right),
+\]
+so $\lambda_* := \lambda(-\frac{1}{2}) < \frac{10}{41} < \lambda(1) < \frac{1}{4}$, giving $\mu_* = \lambda_*^{-1} > \frac{41}{10}$ with multiplicity~$2$, while every remaining eigenvalue $\mu$ of $g_{24}$ satisfies $|\mu| < \frac{41}{10}$ (explicitly,
+\[
+  \lambda_* = 0.2430732232131529556689746\dots, \qquad
+  \mu_* = 4.1139866694534740333090128\dots).
+\]
+This proves Theorem~\ref{thm:G24}(1)--(3).
+
+For Theorem~\ref{thm:G24}(4) (and the same statement for every odd $k \ge 3$ in Theorem~\ref{thm:family}), fix $n \ge 1$ and $P \in \GL_{8k}(\mathbb{C})$, and let $A = P^{-1} g(G_{8k})^n P$. Since $g(G_{8k})$ is diagonalizable with spectral radius $\mu_* > 0$ of multiplicity~$2$ and all other eigenvalues strictly smaller in modulus ($|\mu_j| < \mu_*$, so $|\mu_j^n| < \mu_*^n$), the spectral radius $\rho(A) = \mu_*^n$ is an eigenvalue of $A$ of \emph{algebraic multiplicity~$2$}. By the Perron--Frobenius theorem~\cite{HornJohnson2013,BermanPlemmons1994}, the spectral radius of any irreducible nonnegative (in particular, any entrywise strictly positive) matrix is algebraically simple, a contradiction.
+
+Finally, for $P \in \GL_m(\mathbb{R})$ and entrywise positive $A = P^{-1} G^n P > 0$ (any real symmetric $G$ whose spectral radius $\mu > 0$ occurs with multiplicity $\ge 2$), we also record a completely elementary contradiction avoiding the Perron--Frobenius theorem (formalized in Lean~4): pick two linearly independent real $\rho$-eigenvectors $u, v$ of $A$ ($\rho = \mu^n$) and form $w \neq 0$ with $Aw = \rho w$ and $w_0 = 0$ ($w = u$ if $u_0 = 0$, else $w = v_0 u - u_0 v$). Putting $x = A|w|$, every entry $x_i > 0$, while $\rho |w_i| = |(Aw)_i| \le (A|w|)_i = x_i$ with strict inequality at $i=0$ (as $w_0 = 0 < x_0$). Thus $z = x - \rho|w| \ge 0$ satisfies $z_0 > 0$, so $(Ax - \rho x)_i = (Az)_i \ge A_{i0} z_0 > 0$ for all $i$. With $\varepsilon := \min_i \frac{(Ax)_i - \rho x_i}{x_i} > 0$, induction gives $(A^k x)_0 \ge (\rho + \varepsilon)^k x_0$ for all $k \ge 0$. Yet orthogonal diagonalization $G = U \diag(\mu_j) U^T$ yields $|(A^k x)_0| \le C \rho^k$ with $C = \sum_j |(P^{-1}U)_{0j}|\,|(U^T P x)_j|$, so $(1 + \varepsilon/\rho)^k x_0 \le C$ for all $k \ge 1$, contradicting Bernoulli's inequality $(1 + \varepsilon/\rho)^k \ge 1 + k(\varepsilon/\rho)$ for large $k$.
+\end{proof}
+
+\section{Proof of Theorem~\ref{thm:1d} (One-Dimensional Dichotomy)}
+
+\begin{proof}[Proof of Theorem~\ref{thm:1d}]
+\textbf{(1)} Two distinct vertices are disjoint ($L_{vv'} = \delta_{vv'}$); a vertex $v$ meets an edge $e$ iff $B_{ev} = 1$; two distinct edges $e \neq e'$ of a simple graph share at most one vertex, so $L_{ee'} = (BB^T)_{ee'}$, while on the diagonal $(BB^T)_{ee} = 2$ and $L_{ee} = 1$, giving edge-edge block $BB^T - I_m$. Direct block multiplication checks
+\[
+  \begin{pmatrix} I_n & B^T \\ B & BB^T - I_m \end{pmatrix}
+  \begin{pmatrix} I_n - B^T B & B^T \\ B & -I_m \end{pmatrix}
+  = \begin{pmatrix} I_n & 0 \\ 0 & I_m \end{pmatrix}.
+\]
+
+\textbf{(2)} For $S = \diag(I_n, -I_m)$,
+\[
+  M := -S g S^{-1} = \begin{pmatrix} B^T B - I_n & B^T \\ B & I_m \end{pmatrix}.
+\]
+Because the graph is connected on $n \ge 2$ vertices, every vertex has degree $\deg(v) \ge 1$, so $(B^T B - I_n)_{vv} = \deg(v) - 1 \ge 0$, while off-diagonal entries of $B^T B$ are adjacency entries $\in \{0,1\}$. Hence $M \ge 0$ entrywise. Its support contains the connected vertex-edge bipartite incidence graph, so $M$ is irreducible; since $M_{ee} = 1 > 0$ on edges (a self-loop in the support digraph), $M$ is primitive (in fact $(M^2)_{vv} \ge \deg(v) \ge 1$ and $(M^2)_{ee} \ge 1$ as well).
+
+\textbf{(3)} Let $B = \sum_{i=1}^r s_i u_i v_i^T$ be a singular value decomposition with $s_1 \ge \dots \ge s_r > 0$ ($r \ge 1$ since $m \ge 1$) and orthonormal $\{v_i\} \subset \mathbb{R}^n$, $\{u_i\} \subset \mathbb{R}^m$. The orthogonal subspaces $\operatorname{span}\{(v_i,0),(0,u_i)\}$ ($1 \le i \le r$), $\ker(B) \oplus \{0\}$, and $\{0\} \oplus \ker(B^T)$ decompose $\mathbb{R}^{n+m}$ and are $L$-invariant. On $\ker(B) \oplus \{0\}$, $L = +I$; on $\{0\} \oplus \ker(B^T)$, $L = -I$; and on $\operatorname{span}\{(v_i,0),(0,u_i)\}$, $L$ acts as the $2\times 2$ block $\bigl(\begin{smallmatrix} 1 & s_i \\ s_i & s_i^2 - 1 \end{smallmatrix}\bigr)$, which has trace $s_i^2$ and determinant $-1$, hence eigenvalues
+\[
+  \lambda_+(s_i) = \frac{s_i^2 + \sqrt{s_i^4 + 4}}{2} > 1,
+  \qquad \lambda_-(s_i) = -\frac{1}{\lambda_+(s_i)} \in (-1, 0).
+\]
+Taking reciprocals gives the spectrum of $g = L^{-1}$: $-\lambda_+(s_i) < -1$ and $+\lambda_+(s_i)^{-1} \in (0,1)$ for $1 \le i \le r$, together with $+1$ (mult.\ $\dim\ker B$) and $-1$ (mult.\ $\dim\ker B^T$). Because $G$ is connected with $m \ge 1$, the signless Laplacian $Q = B^T B = D + A_{\mathrm{adj}}$ is irreducible nonnegative, so by Perron--Frobenius its largest eigenvalue $s_1^2 > 0$ is simple and strictly exceeds $s_2^2$. Since $s \mapsto \lambda_+(s)$ is strictly increasing on $(0,\infty)$ and $\lambda_+(s_1) > 1$, the spectral radius $\rho(g) = \rho(L) = \lambda_+(s_1)$ is simple and attained uniquely at $-\lambda_+(s_1)$.
+
+\textbf{(4)} Immediate from (2)--(3): every odd power $g^{2j+1}$ has unique dominant eigenvalue $-\rho(g)^{2j+1} < 0$ and cannot be similar to a nonnegative matrix, while for every sufficiently large $j$, $S g^{2j} S^{-1} = (-S g S^{-1})^{2j} = M^{2j} > 0$ entrywise by primitivity of~$M$.
+\end{proof}
+
+\section{Lean 4 Formalization and Independent Verification}
+
+All combinatorial, algebraic, characteristic-polynomial, spectral-radius multiplicity-$2$, and real entrywise-positive $g^n$-obstruction assertions of Theorem~\ref{thm:G24} (parts~(1)--(3) and the real case $P \in \GL_{24}(\mathbb{R})$ of part~(4)) have been formally verified in \textbf{Lean~4.36.0} with \textbf{Mathlib~v4.36.0} (zero \texttt{sorry}, zero \texttt{native\_decide}, and only the three standard Lean/Mathlib axioms \texttt{[propext, Classical.choice, Quot.sound]}):
+
+\begin{itemize}[leftmargin=1.6em]
+  \item \texttt{Knill\allowbreak Counterexample.\allowbreak Basic}: defines \texttt{G24}, \texttt{graph24}, \texttt{L24}, \texttt{g24}, and proves \texttt{G24\_card} ($N=24$), \texttt{graph24\_\allowbreak connected}, \texttt{G24\_\allowbreak isWhitneyComplex}, \texttt{G24\_\allowbreak isSimplicialComplex}, \texttt{L24\_\allowbreak mul\_g24}, \texttt{g24\_\allowbreak mul\_L24}, \texttt{g24\_\allowbreak eq\_greenStar} (matching~\eqref{eq:greenstar} entrywise), and \texttt{g24\_\allowbreak irreducible}.
+  \item \texttt{Knill\allowbreak Counterexample.\allowbreak Charpoly}: proves a general companion-matrix theorem \texttt{charpoly\_\allowbreak companion}, integer and Eisenstein-ring ($\mathbb{Z}[\omega]$) Krylov similarities for the blocks, the $24\times 24$ block-DFT diagonalization, \texttt{charpoly\_\allowbreak L24\_Z}, and \texttt{det\_L24}.
+  \item \raggedright\texttt{Knill\allowbreak Counterexample.\allowbreak Main}: proves purely algebraic root localization (no convexity imports required: $Q_{\mathrm{rot}}$ is shown strictly negative on $[-\frac{1}{4}, \frac{1}{10}]$ and strictly increasing on $[\frac{1}{10}, \frac{1}{4}]$ via factored difference quotients), \texttt{g24\_\allowbreak spectral\_\allowbreak radius\_\allowbreak mult\_\allowbreak two}, \texttt{g24\_R\_\allowbreak eigenvalues}$_0$\texttt{\_top\_two}, the general obstruction \texttt{herm\_\allowbreak dom\_\allowbreak mult\_\allowbreak ge\_\allowbreak two\_\allowbreak pow\_\allowbreak not\_\allowbreak similar\_\allowbreak to\_\allowbreak positive}, and \texttt{g24\_\allowbreak pow\_\allowbreak not\_\allowbreak similar\_\allowbreak to\_\allowbreak positive}.
+\end{itemize}
+
+Not formalized are the extension of Theorem~\ref{thm:G24}(4) to $P \in \GL_{24}(\mathbb{C})$ and to irreducible nonnegative matrices (a three-line consequence of the Perron--Frobenius theorem~\cite{HornJohnson2013,BermanPlemmons1994}), Theorem~\ref{thm:family} for $k > 3$, Theorem~\ref{thm:1d}, and Remark~\ref{rem:min}.
+
+Running \texttt{lake build} and \texttt{lake env lean CheckAxioms.lean} in the companion Lean project reproduces the entire kernel verification. The standalone script \texttt{verify\_\allowbreak knill\_\allowbreak solution.py} independently re-derives Theorem~\ref{thm:G24}(1)--(3) in exact SymPy arithmetic (including Sturm root counts and the separation at $\frac{10}{41}$) together with the symbolic Bloch identity of Lemma~\ref{lem:bloch}, and checks Theorem~\ref{thm:family} for $3 \le k \le 7$ and Theorem~\ref{thm:1d} on seven sample graphs numerically (\texttt{mpmath}).
+
+\subsection*{Disclosure}
+This note was prepared with substantial assistance from AI systems (large language models): the search for the counterexample, the drafting of the proofs, the Lean formalization, and independent adversarial audits. For this reason every statement about $G_{24}$ listed above is checked by the Lean kernel. The remaining statements rest on the proofs in this note; the script described above checks the Bloch identity exactly and Theorems~\ref{thm:family} and~\ref{thm:1d} numerically on small instances only.
+
+\begin{thebibliography}{9}
+
+\bibitem{BermanPlemmons1994}
+A.~Berman and R.~J.~Plemmons,
+\emph{Nonnegative Matrices in the Mathematical Sciences},
+Classics in Applied Mathematics, Vol.~9, SIAM, Philadelphia, 1994.
+
+\bibitem{Gebendorfer2026}
+J.~J.~Gebendorfer,
+\emph{Odd Cycles and the Maximal Green Eigenvalue of Connection Matrices},
+manuscript dated August~9, 2026, attached to issue~\#7256 of \texttt{google-deepmind/formal-conjectures} (October~13, 2026), \url{https://github.com/google-deepmind/formal-conjectures/issues/7256}; a Lean certificate for the $C_3$ member accompanies pull request~\#7390 (October~15, 2026).
+
+\bibitem{HornJohnson2013}
+R.~A.~Horn and C.~R.~Johnson,
+\emph{Matrix Analysis}, 2nd~ed.,
+Cambridge University Press, Cambridge, 2013.
+
+\bibitem{Knill2026}
+O.~Knill,
+\emph{Remarks about Connection and Dirac matrices},
+\texttt{arXiv:2601.18071v2}, submitted January 2026, updated July 29, 2026.
+
+\end{thebibliography}
+
+\end{document}

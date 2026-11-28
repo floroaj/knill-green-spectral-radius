@@ -1,0 +1,44 @@
+name: Verify Lean 4 Proof & Symbolic Certificate
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  lean-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install elan
+        run: |
+          curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+
+      - name: Check for forbidden proof constructs
+        run: |
+          # Back-quoted mentions in doc comments are allowed; the axiom check below is authoritative.
+          ! grep -rnE '^[[:space:]]*(axiom|sorry|admit)([^[:alnum:]_]|$)|(^|[^`[:alnum:]_])(sorry|admit|native_decide|unsafe)([^`[:alnum:]_]|$)' lean/KnillCounterexample lean/KnillCounterexample.lean lean/CheckAxioms.lean
+
+      - name: Check that the formal-conjectures draft matches the proved statements
+        run: bash scripts/check_formal_conjectures_parity.sh
+
+      - name: Fetch Mathlib cache, build, and verify axioms
+        working-directory: lean
+        run: |
+          lake exe cache get
+          lake build
+          lake env lean CheckAxioms.lean > axioms.txt
+          cat axioms.txt
+          ! grep -E 'sorryAx|Lean\.ofReduceBool|Lean\.trustCompiler' axioms.txt
+
+  python-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install sympy mpmath
+      - run: python3 scripts/verify_knill_solution.py
